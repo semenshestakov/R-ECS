@@ -1,0 +1,70 @@
+diff --git a/src/mustache/utils/memory_manager.cpp b/src/mustache/utils/memory_manager.cpp
+--- a/src/mustache/utils/memory_manager.cpp
++++ b/src/mustache/utils/memory_manager.cpp
+@@ -21,12 +21,12 @@
+ #include <sys/mman.h>
+ #endif
+ 
+-#ifdef _MSC_VER
++#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+ #include <intrin.h>
+   void cpuid(int info[4], int leaf, int subleaf) {
+       __cpuidex(info, leaf, subleaf);
+   }
+-#else
++#elif defined(__i386__) || defined(__x86_64__)
+ #include <cpuid.h>
+ void cpuid(int info[4], int leaf, int subleaf) {
+     __cpuid_count(leaf, subleaf,
+@@ -35,12 +35,15 @@
+                   reinterpret_cast<unsigned int&>(info[2]),
+                   reinterpret_cast<unsigned int&>(info[3]));
+ }
++#elif defined(__APPLE__)
++#include <sys/sysctl.h>
+ #endif
+ 
+ 
+ namespace {
+ 
+     std::size_t get_l1d_cache_size() {
++#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
+         int info[4];
+         std::size_t cache_size = 0;
+ 
+@@ -63,6 +66,16 @@
+             }
+         }
+         return cache_size;  // в байтах
++#elif defined(__APPLE__)
++        std::size_t cache_size = 0;
++        std::size_t size = sizeof(cache_size);
++        return sysctlbyname("hw.l1dcachesize", &cache_size, &size, nullptr, 0) == 0 ? cache_size : 0;
++#elif defined(_SC_LEVEL1_DCACHE_SIZE)
++        const auto cache_size = sysconf(_SC_LEVEL1_DCACHE_SIZE);
++        return cache_size > 0 ? static_cast<std::size_t>(cache_size) : 0;
++#else
++        return 0;
++#endif
+     }
+ 
+     std::mutex pages_mutex;
+@@ -121,6 +134,7 @@
+ 
+ void* MemoryManager::allocateSmart(size_t size, size_t align, bool allow_pages, bool allow_large_pages) noexcept {
+     void* ptr = nullptr;
++#if defined(_WIN32) || defined(MAP_HUGETLB)
+     if (allow_large_pages && size >= large_page_size) {
+         std::lock_guard lock {pages_mutex};
+ #ifdef _WIN32
+@@ -134,6 +148,10 @@
+             return ptr;
+         }
+     }
++
++#else
++    (void)allow_large_pages;
++#endif
+ 
+     if (allow_pages) {
+         std::lock_guard lock {pages_mutex};

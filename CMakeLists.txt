@@ -227,12 +227,64 @@ if (BENCHMARK_ENABLE)
     )
     FetchContent_MakeAvailable(flecs)
 
+    set(MUSTACHE_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+    set(MUSTACHE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(MUSTACHE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(MUSTACHE_BUILD_WITH_EASY_PROFILER OFF CACHE BOOL "" FORCE)
+    set(MUSTACHE_WARNINGS_AS_ERROR OFF CACHE BOOL "" FORCE)
+    set(MUSTACHE_USE_SANITIZER OFF CACHE BOOL "" FORCE)
+    set(RECS_MUSTACHE_GIT_TAG 75ef20ff2264a46c24768a5fce5bd8a0738c8e2c CACHE STRING "Mustache revision for benchmarks")
+    FetchContent_Declare(
+            mustache
+            GIT_REPOSITORY https://github.com/kirillochnev/mustache.git
+            GIT_TAG ${RECS_MUSTACHE_GIT_TAG}
+    )
+    FetchContent_MakeAvailable(mustache)
+    find_package(Git REQUIRED)
+    set(RECS_MUSTACHE_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/patches/mustache-portability.patch")
+    execute_process(
+            COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${RECS_MUSTACHE_PATCH}"
+            WORKING_DIRECTORY "${mustache_SOURCE_DIR}"
+            RESULT_VARIABLE RECS_MUSTACHE_PATCH_APPLIED
+            OUTPUT_QUIET ERROR_QUIET
+    )
+    if(NOT RECS_MUSTACHE_PATCH_APPLIED EQUAL 0)
+        execute_process(
+                COMMAND "${GIT_EXECUTABLE}" apply "${RECS_MUSTACHE_PATCH}"
+                WORKING_DIRECTORY "${mustache_SOURCE_DIR}"
+                COMMAND_ERROR_IS_FATAL ANY
+        )
+    endif()
+
+    set(ENTITYX_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+    set(ENTITYX_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    set(ENTITYX_RUN_BENCHMARKS OFF CACHE BOOL "" FORCE)
+    set(ENTITYX_ENABLE_EXAMPLE_TARGET OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+            entityx
+            GIT_REPOSITORY https://github.com/alecthomas/entityx.git
+            GIT_TAG 1.3.0
+    )
+    block(SCOPE_FOR VARIABLES)
+        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+        include(CheckIncludeFileCXX)
+        check_include_file_cxx(cstdint HAVE_STDINT_H)
+        set(ENTITYX_HAVE_CXX11_STDLIB FALSE)
+        FetchContent_MakeAvailable(entityx)
+        target_include_directories(entityx SYSTEM INTERFACE ${entityx_SOURCE_DIR})
+    endblock()
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(entityx PRIVATE -Wno-error $<$<CONFIG:Release>:-O3>)
+    endif()
+
     # Target
     add_executable(recs_bench
             benchmarks/main.cpp
             benchmarks/entities/ecs.cpp
             benchmarks/entities/entt.cpp
             benchmarks/entities/flecs.cpp
+            benchmarks/entities/mustache.cpp
+            benchmarks/entities/entityx.cpp
             benchmarks/jobs/serial.cpp
     )
 
@@ -247,6 +299,8 @@ if (BENCHMARK_ENABLE)
             R-ECS
             EnTT::EnTT
             flecs::flecs
+            mustache
+            entityx
     )
 
     # TbbJobScheduler benchmarks need the oneTBB backend — build them only when

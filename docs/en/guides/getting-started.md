@@ -17,6 +17,42 @@ Tests and benchmarks build **only** when R-ECS is the top-level project, so
 embedding it as a subdirectory keeps your build lean. The library requires a
 C++20 compiler.
 
+## Entity benchmarks
+
+With `BENCHMARK_ENABLE=ON`, CMake fetches Google Benchmark, EnTT, flecs,
+Mustache and EntityX for `recs_bench`. These dependencies are not linked to
+the R-ECS library. Run the single-threaded entity suite in Release mode:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBENCHMARK_ENABLE=ON
+cmake --build build --target recs_bench
+./build/recs_bench --benchmark_filter='^(RECS|EnTT|Flecs|Mustache|EntityX)Benchmark/' --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
+```
+
+All five implementations use the same component types, entity counts and
+11 workloads: creation, component access, a two-component view, a rare query
+(`View_Zero` matches one entity out of 100,001), destruction, five create/destroy
+cycles, fragmentation, mixed component sets, churn, and two warmed-up
+create/destroy workloads (with and without a view).
+
+Mustache and EntityX follow the original benchmark timing conventions. Setup is
+paused for access, full views, destruction, fragmentation, mixed component sets
+and churn; teardown of a world local to a measured iteration is included in its
+time. Mustache runs views in `kCurrentThread` mode. Steady-state tests warm up
+storage with 50,000 entities. The original `SetItemsProcessed` convention reports
+the count for one pass, not the total across iterations, so compare the Time and
+CPU columns rather than the reported items/s. Native storage layouts, handle
+sizes and registration costs can differ between libraries.
+
+Mustache is pinned to commit `75ef20ff2264a46c24768a5fce5bd8a0738c8e2c`.
+CMake automatically applies a portability patch to the fetched source: x86
+cache detection retains CPUID, macOS on ARM queries the OS, and platforms
+without `MAP_HUGETLB` fall back to normal memory allocation. If an existing
+build caches `master`, set `-DRECS_MUSTACHE_GIT_TAG=75ef20ff2264a46c24768a5fce5bd8a0738c8e2c`
+when reconfiguring. An overridden revision must be compatible with the patch.
+Record dependency versions, compiler flags and hardware for reproducible
+results. Scheduler benchmarks are separate from this comparison.
+
 ## The mental model
 
 R-ECS has four moving parts, all owned by a single `ecs::Registry`:

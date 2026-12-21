@@ -71,8 +71,9 @@ for (auto [pos, vel] : registry.Entities().view<Position2d, Velocity2d>())
 - **Shared context** — a type-indexed singleton store for resources and services.
 - **static & easy to drop in** — one `add_subdirectory` or `FetchContent`,
   no link step, no external runtime dependencies.
-- **Benchmarked** — measured against [EnTT](https://github.com/skypjack/entt) and
-  [flecs](https://github.com/SanderMertens/flecs) with Google Benchmark
+- **Benchmarked** — measured against [EnTT](https://github.com/skypjack/entt),
+  [flecs](https://github.com/SanderMertens/flecs), [Mustache](https://github.com/kirillochnev/mustache)
+  and [EntityX](https://github.com/alecthomas/entityx) with Google Benchmark
   (see [Benchmarks](#-benchmarks)).
 
 ## 🚀 Quick start
@@ -174,19 +175,22 @@ Small, runnable programs in [`examples/`](examples/README.md), each mapped to a 
 
 ## 📊 Benchmarks
 
-R-ECS ships a benchmark suite that pits it against **EnTT** and **flecs** on
-create / view / delete workloads using Google Benchmark. The sources live in
+R-ECS ships a benchmark suite that compares it with **EnTT**, **flecs**,
+**Mustache** and **EntityX** on single-threaded create / access / view / delete
+workloads using Google Benchmark. The sources live in
 [`benchmarks/entities/`](benchmarks/entities) so you can reproduce the numbers
 on your own hardware and compiler:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBENCHMARK_ENABLE=ON
 cmake --build build
-./build/recs_bench
+./build/recs_bench --benchmark_filter='^(RECS|EnTT|Flecs|Mustache|EntityX)Benchmark/' --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
 ```
 
 > Benchmark results are hardware-, compiler-, and flag-dependent — run them
-> locally rather than trusting a single published figure.
+> locally rather than trusting a single published figure. See the
+> [benchmark methodology](docs/en/guides/getting-started.md#entity-benchmarks)
+> for the workload definitions and measurement boundaries.
 
 ## 📚 Documentation
 

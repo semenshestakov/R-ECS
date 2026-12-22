@@ -211,13 +211,15 @@ auto ecs::EntitiesArchetypeStorage::chunksEnd() const
 template<ecs::IsComponent ComponentCls>
 ComponentCls* ecs::EntitiesArchetypeStorage::TryGetComponent(const ArchetypedChunkEntityLocation& location)
 {
-    return std::bit_cast<ComponentCls*>(GetComponentData(location, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    assert(location.archetypeIndex < m_storageByArchetypeIndex.size());
+    return m_storageByArchetypeIndex[location.archetypeIndex].TryGetComponent<ComponentCls>(location.chunkEntityIndex);
 }
 
 template<ecs::IsComponent ComponentCls>
 const ComponentCls* ecs::EntitiesArchetypeStorage::TryGetComponent(const ArchetypedChunkEntityLocation& location) const
 {
-    return std::bit_cast<const ComponentCls*>(GetComponentData(location, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    assert(location.archetypeIndex < m_storageByArchetypeIndex.size());
+    return m_storageByArchetypeIndex[location.archetypeIndex].TryGetComponent<ComponentCls>(location.chunkEntityIndex);
 }
 
 
@@ -270,31 +272,27 @@ inline ecs::EntitiesArchetypeStorage::EntityMigration ecs::EntitiesArchetypeStor
 {
     const archetypeIndex_t newArchetypeIndex = findOrCreateArchetype(newArchetype);
 
+    auto& source = m_storageByArchetypeIndex[oldLocation.archetypeIndex];
+    auto& destination = m_storageByArchetypeIndex[newArchetypeIndex];
     const ArchetypedChunkEntityLocation newLocation {
-        .archetypeIndex=newArchetypeIndex,
-        .chunkEntityIndex=m_storageByArchetypeIndex[newArchetypeIndex].AllocateRawSlot(entityHandle)
+        .archetypeIndex = newArchetypeIndex,
+        .chunkEntityIndex = destination.AllocateRawSlot(entityHandle)
     };
 
-    // Move only the components shared by both archetypes. Components dropped by the
-    // migration stay in the old slot (destructed by Destroy below); components added by
-    // the migration are left raw for the caller to construct.
-    const Archetype& oldArchetype = m_storageByArchetypeIndex[oldLocation.archetypeIndex].archetype();
-    for (const componentId_t componentId : newArchetype)
+    for (const componentId_t id : newArchetype)
     {
-        if (!oldArchetype.test(componentId))
+        if (!source.archetype().test(id))
             continue;
 
-        const RegisterComponentInfo& componentInfo = ComponentRegistrator::GetInfo(componentId);
-        if (componentInfo.isTag)
+        const auto& info = ComponentRegistrator::GetInfo(id);
+        if (info.isTag)
             continue;
 
-        componentInfo.move(
-            /* to */    GetComponentData(newLocation, componentId),
-            /* from */  GetComponentData(oldLocation, componentId)
-        );
+        info.move(destination.GetComponentData(newLocation.chunkEntityIndex, id, info.componentSize),
+                  source.GetComponentData(oldLocation.chunkEntityIndex, id, info.componentSize));
     }
 
-    const Entity swapRemovedEntity = m_storageByArchetypeIndex[oldLocation.archetypeIndex].Destroy(oldLocation.chunkEntityIndex);
+    const Entity swapRemovedEntity = source.Destroy(oldLocation.chunkEntityIndex);
 
     return {.newLocation=newLocation, .swapRemovedEntity=swapRemovedEntity};
 }
@@ -302,18 +300,6 @@ inline ecs::EntitiesArchetypeStorage::EntityMigration ecs::EntitiesArchetypeStor
 inline ecs::Entity ecs::EntitiesArchetypeStorage::Destroy(const ArchetypedChunkEntityLocation& entityLocation)
 {
     return m_storageByArchetypeIndex.at(entityLocation.archetypeIndex).Destroy(entityLocation.chunkEntityIndex);
-}
-
-inline ecs::byte* ecs::EntitiesArchetypeStorage::GetComponentData(const ArchetypedChunkEntityLocation& entityLocation, const componentId_t componentId)
-{
-    assert(entityLocation.archetypeIndex < m_storageByArchetypeIndex.size());
-    return m_storageByArchetypeIndex.at(entityLocation.archetypeIndex).GetComponentData(entityLocation.chunkEntityIndex, componentId);
-}
-
-inline const ecs::byte* ecs::EntitiesArchetypeStorage::GetComponentData(const ArchetypedChunkEntityLocation& entityLocation, const componentId_t componentId) const
-{
-    assert(entityLocation.archetypeIndex < m_storageByArchetypeIndex.size());
-    return m_storageByArchetypeIndex[entityLocation.archetypeIndex].GetComponentData(entityLocation.chunkEntityIndex, componentId);
 }
 
 template<ecs::IsComponent ComponentCls>

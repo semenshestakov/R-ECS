@@ -103,25 +103,7 @@ namespace ecs
         [[nodiscard]] bool HasTag() const;
 
         /**
-         * @brief Gets mutable component data by component ID.
-         * Low-level access for generic component operations.
-         * @param componentId ID of requested component
-         * @return Pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] byte* GetComponentData(componentId_t componentId);
-
-        /**
-         * @brief Gets const component data by component ID.
-         * Low-level access for generic component operations.
-         * @param componentId ID of requested component
-         * @return Const pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] const byte* GetComponentData(componentId_t componentId) const;
-
-        /**
          * @brief Checks whether the wrapped entity carries the tag with given componentId.
-         * Low-level, non-template counterpart of HasTag<TagCls> — mirrors the
-         * GetComponent<T> / GetComponentData(componentId) split.
          * @param tagId componentId of the tag to test.
          * @return true if the entity is alive and has the tag bit set.
          */
@@ -168,5 +150,5 @@ namespace ecs
     concept EntityWrapperLike = std::derived_from<T, EntityWrapper> && sizeof(T) == sizeof(EntityWrapper);
 
 } // namespace ecs
+#include "EntitiesManager.hpp"
 #endif
-#include "detail/EntityWrapper.ipp"

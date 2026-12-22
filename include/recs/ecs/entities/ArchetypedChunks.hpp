@@ -272,9 +272,9 @@ namespace ecs
                     const componentId_t componentId = ComponentRegistrator::GetComponentId<Bare>();
 
                     if constexpr (is_optional_component_v<Comp>)
-                        return std::bit_cast<Bare*>(m_archetypedChunks->GetComponentData(chunkBaseIndex, componentId));
+                        return std::bit_cast<Bare*>(m_archetypedChunks->GetComponentData(chunkBaseIndex, componentId, sizeof(Bare)));
                     else
-                        return std::bit_cast<Bare*>(m_archetypedChunks->GetComponentDataUnchecked(chunkBaseIndex, componentId));
+                        return std::bit_cast<Bare*>(m_archetypedChunks->GetComponentDataUnchecked(chunkBaseIndex, componentId, sizeof(Bare)));
                 }
             }
 
@@ -405,21 +405,12 @@ namespace ecs
          *
          * @pre m_archetype.test(componentId) == true
          */
-        [[nodiscard]] byte* GetComponentDataUnchecked(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId);
-        [[nodiscard]] const byte* GetComponentDataUnchecked(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId) const;
+        [[nodiscard]] byte* GetComponentDataUnchecked(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId, bufferSize_t componentSize);
+        [[nodiscard]] const byte* GetComponentDataUnchecked(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId, bufferSize_t componentSize) const;
 
     public:
-        /**
-         * @brief Retrieves mutable component data for a specific component type.
-         *
-         * @param chunkEntityIndex Index of the entity
-         * @param componentId ID of the component to retrieve
-         * @return byte* Pointer to component data, or nullptr if entity is dead
-         *
-         * @pre Entity must have the requested component type (asserted by caller)
-         */
-        [[nodiscard]] byte* GetComponentData(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId);
-        [[nodiscard]] const byte* GetComponentData(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId) const;
+        [[nodiscard]] byte* GetComponentData(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId, bufferSize_t componentSize);
+        [[nodiscard]] const byte* GetComponentData(chunkEntityIndex_t chunkEntityIndex, componentId_t componentId, bufferSize_t componentSize) const;
 
         /**
          * @brief Attempts to get component of specified type.

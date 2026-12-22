@@ -1,5 +1,6 @@
 #pragma once
 #include <cassert>
+#include <utility>
 #include "../EntityWrapper.hpp"
 #include "ecs/components/ComponentRegistrator.hpp"
 
@@ -23,13 +24,13 @@ const ComponentCls& ecs::EntityWrapper::GetComponent() const
 template<ecs::IsComponent ComponentCls>
 ComponentCls* ecs::EntityWrapper::TryGetComponent()
 {
-    return std::bit_cast<ComponentCls*>(GetComponentData(ComponentRegistrator::GetComponentId<ComponentCls>()));
+    return m_managerRef.get().TryGetComponent<ComponentCls>(m_entity);
 }
 
 template<ecs::IsComponent ComponentCls>
 const ComponentCls* ecs::EntityWrapper::TryGetComponent() const
 {
-    return std::bit_cast<const ComponentCls*>(GetComponentData(ComponentRegistrator::GetComponentId<ComponentCls>()));
+    return std::as_const(m_managerRef.get()).TryGetComponent<ComponentCls>(m_entity);
 }
 
 template<ecs::IsTag TagCls>

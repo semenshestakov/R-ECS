@@ -4,6 +4,7 @@
 #include <set>
 #include <type_traits>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "ComponentsClass.hpp"
@@ -975,18 +976,34 @@ TEST_F(EntitiesManagerTest, Destroy_LastEntity_NoRelocation)
 }
 
 
-TEST_F(EntitiesManagerTest, GetComponentData_RawAccess_MatchesTypedAccess)
+TEST_F(EntitiesManagerTest, TypedAccess_ManagerAndWrapperShareSecondChunkData)
 {
-    const auto entity = manager.Create<Entity>(Create2DPrefab(3.f, 4.f));
+    auto prefab = Create2DPrefab();
+    prefab.AddComponent<Health>();
+    prefab.AddTag<Frozen>();
+    for (chunkEntityIndex_t i = 0; i < MAX_ENTITIES_IN_CHUNK; ++i)
+        manager.Create<Entity>(prefab);
 
-    byte* raw = manager.GetComponentData(entity, ComponentRegistrator::GetComponentId<Position2d>());
-    ASSERT_NE(raw, nullptr);
+    const auto previous = manager.Create<Entity>(prefab);
+    auto wrapper = manager.Create(prefab);
+    const auto& readOnly = manager;
+    const auto& constWrapper = wrapper;
+    const Entity entity = wrapper.getEntity();
 
-    const auto* pos = std::bit_cast<Position2d*>(raw);
-    EXPECT_FLOAT_EQ(pos->x, 3.f);
-    EXPECT_FLOAT_EQ(pos->y, 4.f);
+    wrapper.GetComponent<Position2d>().x = 42.f;
+    manager.GetComponent<Health>(entity).value = 17.f;
+    EXPECT_FLOAT_EQ(readOnly.GetComponent<Position2d>(entity).x, 42.f);
+    EXPECT_FLOAT_EQ(constWrapper.GetComponent<Health>().value, 17.f);
+    EXPECT_FLOAT_EQ(manager.GetComponent<Position2d>(previous).x, 1.f);
+    EXPECT_FLOAT_EQ(manager.GetComponent<Health>(previous).value, 100.f);
+    EXPECT_EQ(readOnly.TryGetComponent<Position2d>(entity), wrapper.TryGetComponent<Position2d>());
+    EXPECT_EQ(manager.TryGetComponent<Health>(entity), constWrapper.TryGetComponent<Health>());
+    EXPECT_EQ(wrapper.TryGetComponent<Frozen>(), nullptr);
+    EXPECT_EQ(readOnly.TryGetComponent<Position3d>(entity), nullptr);
 
-    EXPECT_EQ(manager.GetComponentData(Entity{}, ComponentRegistrator::GetComponentId<Position2d>()), nullptr);
+    manager.Destroy(entity);
+    EXPECT_EQ(constWrapper.TryGetComponent<Health>(), nullptr);
+    EXPECT_EQ(manager.TryGetComponent<Position2d>(entity), nullptr);
 }
 
 
@@ -2037,6 +2054,15 @@ TEST_F(ArchetypedChunksStateTest, AllocateChunk_CreatesOnlyDataColumnsAndReusesB
     for (chunkEntityIndex_t i = 0; i <= MAX_ENTITIES_IN_CHUNK; ++i)
         chunks.Create(prefab, Entity{i + 1, 1});
 
+    EXPECT_EQ(chunks.GetComponentData(1, position, sizeof(Position2d)), firstPosition + sizeof(Position2d));
+    EXPECT_EQ(std::as_const(chunks).GetComponentData(1, health, sizeof(Health)), firstHealth + sizeof(Health));
+    EXPECT_EQ(chunks.TryGetComponent<Frozen>(1), nullptr);
+#ifndef NDEBUG
+    EXPECT_DEATH_IF_SUPPORTED((void)chunks.GetComponentData(1, frozen, sizeof(Frozen)), "");
+    EXPECT_DEATH_IF_SUPPORTED((void)std::as_const(chunks).GetComponentData(1, frozen, sizeof(Frozen)), "");
+#endif
+    EXPECT_EQ(chunks.GetComponentData(1, ComponentRegistrator::GetComponentId<Position3d>(), sizeof(Position3d)), nullptr);
+    EXPECT_EQ(std::as_const(chunks).GetComponentData(1, MAX_COMPONENT_ID, sizeof(Health)), nullptr);
     ASSERT_EQ(columns[position].size(), 2u);
     ASSERT_EQ(columns[health].size(), 2u);
     EXPECT_NE(columns[position][1], nullptr);

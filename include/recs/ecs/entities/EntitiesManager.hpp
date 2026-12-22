@@ -143,11 +143,6 @@ namespace ecs
         /**
          * @brief Checks whether an entity carries the tag with the given componentId.
          *
-         * Low-level, non-template counterpart of HasTag<TagCls> — mirrors the
-         * GetComponent<T> / GetComponentData(componentId) split. Generic code that
-         * only has a runtime componentId_t (no compile-time tag type) should use this
-         * instead of HasTag.
-         *
          * @param entity Entity to inspect.
          * @param tagId componentId of the tag to test.
          * @return true if the entity is alive and its archetype has the bit set.
@@ -234,24 +229,6 @@ namespace ecs
          * @return Tuple with one const reference/pointer per argument.
          */
         template<typename... Args> [[nodiscard]] auto GetComponents(const Entity& entity) const;
-
-        /**
-         * @brief Gets mutable component data by component ID.
-         * Low-level access for generic component operations.
-         * @param entity Entity owning the component
-         * @param componentId ID of requested component
-         * @return Pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] byte* GetComponentData(const Entity& entity, componentId_t componentId);
-
-        /**
-         * @brief Gets const component data by component ID.
-         * Low-level access for generic component operations.
-         * @param entity Entity owning the component
-         * @param componentId ID of requested component
-         * @return Const pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] const byte* GetComponentData(const Entity& entity, componentId_t componentId) const;
 
         /**
          * @brief Returns the archetype an entity currently belongs to.
@@ -375,5 +352,6 @@ namespace ecs
     };
 
 } // namespace ecs
-#endif
 #include "detail/EntitiesManager.ipp"
+#include "detail/EntityWrapper.ipp"
+#endif

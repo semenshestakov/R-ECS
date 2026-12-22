@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include <tuple>
 #include <utility>
 #include "../EntitiesManager.hpp"
@@ -151,8 +152,7 @@ void ecs::EntitiesManager::AddComponents(const Entity& entity, Args&&... args)
             using Component = std::remove_cvref_t<Args>;
             if constexpr (!IsTag<Component>)
             {
-                byte* dest = m_storage.GetComponentData(oldLocation, ComponentRegistrator::GetComponentId<Component>());
-                *std::bit_cast<Component*>(dest) = std::forward<Args>(args);
+                m_storage.GetComponent<Component>(oldLocation) = std::forward<Args>(args);
             }
         }(), ...);
         return;
@@ -174,12 +174,10 @@ void ecs::EntitiesManager::AddComponents(const Entity& entity, Args&&... args)
         if constexpr (!IsTag<Comp>)
         {
             const componentId_t componentId = ComponentRegistrator::GetComponentId<Comp>();
-            byte* dest = m_storage.GetComponentData(newLocation, componentId);
-
             if (oldArchetype.test(componentId))
-                *std::bit_cast<Comp*>(dest) = std::forward<Args>(args);
+                m_storage.GetComponent<Comp>(newLocation) = std::forward<Args>(args);
             else
-                new(dest) Comp(std::forward<Args>(args));
+                std::construct_at(m_storage.TryGetComponent<Comp>(newLocation), std::forward<Args>(args));
         }
     }(), ...);
 
@@ -313,22 +311,6 @@ bool ecs::EntitiesManager::IsAlive(const InputEntityType& entity) const
     return true;
 }
 
-inline ecs::byte* ecs::EntitiesManager::GetComponentData(const Entity& entity, const componentId_t componentId)
-{
-    if(!IsAlive(entity))
-        return nullptr;
-
-    return m_storage.GetComponentData(m_entitiesLocationByEntityIndex.at(entity.id), componentId);
-}
-
-inline const ecs::byte* ecs::EntitiesManager::GetComponentData(const Entity& entity, const componentId_t componentId) const
-{
-    if(!IsAlive(entity))
-        return nullptr;
-
-    return m_storage.GetComponentData(m_entitiesLocationByEntityIndex[entity.id], componentId);
-}
-
 inline const ecs::Archetype& ecs::EntitiesManager::GetArchetype(const Entity& entity) const
 {
     assert(IsAlive(entity));
@@ -348,13 +330,17 @@ inline collections::BitSet ecs::EntitiesManager::GetComponentIds(const Entity& e
 template<ecs::IsComponent ComponentCls>
 ComponentCls* ecs::EntitiesManager::TryGetComponent(const Entity& entity)
 {
-    return std::bit_cast<ComponentCls*>(GetComponentData(entity, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    if (!IsAlive(entity))
+        return nullptr;
+    return m_storage.TryGetComponent<ComponentCls>(m_entitiesLocationByEntityIndex[entity.id]);
 }
 
 template<ecs::IsComponent ComponentCls>
 const ComponentCls* ecs::EntitiesManager::TryGetComponent(const Entity& entity) const
 {
-    return std::bit_cast<const ComponentCls*>(GetComponentData(entity, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    if (!IsAlive(entity))
+        return nullptr;
+    return m_storage.TryGetComponent<ComponentCls>(m_entitiesLocationByEntityIndex[entity.id]);
 }
 
 template<ecs::IsComponent ComponentCls>

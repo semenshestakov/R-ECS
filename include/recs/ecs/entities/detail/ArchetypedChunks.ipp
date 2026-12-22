@@ -157,6 +157,7 @@ inline ecs::Entity ecs::ArchetypedChunks::Destroy(const chunkEntityIndex_t chunk
 
             auto* column = m_chunksByComponentId[componentId][chunkIndex].get();
             auto* source = column + componentInfo.componentSize * lastChunkEntityIndex;
+
             componentInfo.move(column + componentInfo.componentSize * localEntityIndex, source);
             if (componentInfo.destructor)
                 componentInfo.destructor(source);
@@ -169,61 +170,42 @@ inline ecs::Entity ecs::ArchetypedChunks::Destroy(const chunkEntityIndex_t chunk
     return migrationEntity;
 }
 
-inline ecs::byte* ecs::ArchetypedChunks::GetComponentData(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId)
+inline ecs::byte* ecs::ArchetypedChunks::GetComponentData(
+    const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId, const bufferSize_t componentSize)
 {
     if (!m_archetype.test(componentId))
         return nullptr;
 
-    const RegisterComponentInfo& info = ComponentRegistrator::GetInfo(componentId);
-    if (info.isTag)
-        return nullptr;
-
-    const auto& componentChunks = m_chunksByComponentId.at(componentId);
-
-    const bufferSize_t componentSize = info.componentSize;
-    const std::size_t chunkIndex = getChunkByEntityIndex(chunkEntityIndex);
-    const std::size_t localEntityIndex = getLocalEntityIndex(chunkEntityIndex);
-
-    auto& chunk = componentChunks.at(chunkIndex);
-    return &chunk[componentSize * localEntityIndex];
+    assert(!m_chunksByComponentId[componentId].empty());
+    return GetComponentDataUnchecked(chunkEntityIndex, componentId, componentSize);
 }
 
-
-inline const ecs::byte* ecs::ArchetypedChunks::GetComponentData(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId) const
+inline const ecs::byte* ecs::ArchetypedChunks::GetComponentData(
+    const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId, const bufferSize_t componentSize) const
 {
     if (!m_archetype.test(componentId))
         return nullptr;
 
-    const RegisterComponentInfo& info = ComponentRegistrator::GetInfo(componentId);
-    if (info.isTag)
-        return nullptr;
-
-    const auto& componentChunks = m_chunksByComponentId[componentId];
-
-    const bufferSize_t componentSize = info.componentSize;
-    const std::size_t chunkIndex = getChunkByEntityIndex(chunkEntityIndex);
-    const std::size_t localEntityIndex = getLocalEntityIndex(chunkEntityIndex);
-
-    auto& chunk = componentChunks[chunkIndex];
-    return &chunk[componentSize * localEntityIndex];
+    assert(!m_chunksByComponentId[componentId].empty());
+    return GetComponentDataUnchecked(chunkEntityIndex, componentId, componentSize);
 }
 
-inline ecs::byte* ecs::ArchetypedChunks::GetComponentDataUnchecked(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId)
+inline ecs::byte* ecs::ArchetypedChunks::GetComponentDataUnchecked(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId, const bufferSize_t componentSize)
 {
     assert(m_archetype.test(componentId));
+    assert(componentSize > 0);
 
-    const bufferSize_t componentSize = ComponentRegistrator::GetInfo(componentId).componentSize;
     const std::size_t chunkIndex = getChunkByEntityIndex(chunkEntityIndex);
     const std::size_t localEntityIndex = getLocalEntityIndex(chunkEntityIndex);
 
     return &m_chunksByComponentId[componentId][chunkIndex][componentSize * localEntityIndex];
 }
 
-inline const ecs::byte* ecs::ArchetypedChunks::GetComponentDataUnchecked(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId) const
+inline const ecs::byte* ecs::ArchetypedChunks::GetComponentDataUnchecked(const chunkEntityIndex_t chunkEntityIndex, const componentId_t componentId, const bufferSize_t componentSize) const
 {
     assert(m_archetype.test(componentId));
+    assert(componentSize > 0);
 
-    const bufferSize_t componentSize = ComponentRegistrator::GetInfo(componentId).componentSize;
     const std::size_t chunkIndex = getChunkByEntityIndex(chunkEntityIndex);
     const std::size_t localEntityIndex = getLocalEntityIndex(chunkEntityIndex);
 
@@ -233,27 +215,30 @@ inline const ecs::byte* ecs::ArchetypedChunks::GetComponentDataUnchecked(const c
 template <ecs::IsComponent ComponentCls>
 ComponentCls* ecs::ArchetypedChunks::TryGetComponent(const chunkEntityIndex_t chunkEntityIndex)
 {
-    return std::bit_cast<ComponentCls*>(
-            GetComponentData(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    if constexpr (IsTag<ComponentCls>)
+        return nullptr;
+    return std::bit_cast<ComponentCls*>(GetComponentData(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>(), sizeof(ComponentCls)));
 }
 
 template <ecs::IsComponent ComponentCls>
 const ComponentCls* ecs::ArchetypedChunks::TryGetComponent(const chunkEntityIndex_t chunkEntityIndex) const
 {
-    return std::bit_cast<const ComponentCls*>(GetComponentData(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    if constexpr (IsTag<ComponentCls>)
+        return nullptr;
+    return std::bit_cast<const ComponentCls*>(GetComponentData(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>(), sizeof(ComponentCls)));
 }
 
 template <ecs::IsComponent ComponentCls>
 ComponentCls& ecs::ArchetypedChunks::GetComponent(const chunkEntityIndex_t chunkEntityIndex)
 {
-    return *std::bit_cast<ComponentCls*>(GetComponentDataUnchecked(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>()));
+    return *std::bit_cast<ComponentCls*>(GetComponentDataUnchecked(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>(), sizeof(ComponentCls)));
 }
 
 template <ecs::IsComponent ComponentCls>
 const ComponentCls& ecs::ArchetypedChunks::GetComponent(const chunkEntityIndex_t chunkEntityIndex) const
 {
     return *std::bit_cast<const ComponentCls*>(
-        GetComponentDataUnchecked(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>()));
+        GetComponentDataUnchecked(chunkEntityIndex, ComponentRegistrator::GetComponentId<ComponentCls>(), sizeof(ComponentCls)));
 }
 
 inline const ecs::Archetype& ecs::ArchetypedChunks::archetype() const { return m_archetype; }
@@ -278,9 +263,7 @@ ecs::ChunkView<ComponentCls...>::ChunkView(ArchetypedChunks* chunks, const chunk
 {
     const chunkEntityIndex_t chunkBase = chunkIndex << MAX_ENTITIES_IN_CHUNK_BITS;
     m_componentArrays = std::tuple{
-        std::bit_cast<ComponentCls*>(
-            chunks->GetComponentData(chunkBase, ComponentRegistrator::GetComponentId<ComponentCls>())
-        )...
+        chunks->TryGetComponent<ComponentCls>(chunkBase)...
     };
 }
 
@@ -306,7 +289,7 @@ inline ecs::chunkEntityIndex_t ecs::ArchetypedChunks::AllocateChunk()
             continue;
 
         auto& chunks = m_chunksByComponentId[componentId];
-        chunks.push_back(std::make_unique<byte[]>(info.componentSize * MAX_ENTITIES_IN_CHUNK));
+        chunks.push_back(std::make_unique_for_overwrite<byte[]>(info.componentSize * MAX_ENTITIES_IN_CHUNK));
     }
 
     m_localIndexToEntityId.emplace_back();

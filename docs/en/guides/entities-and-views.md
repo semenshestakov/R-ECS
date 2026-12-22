@@ -40,6 +40,15 @@ ecs::entityId_t id = e.getId();
 `GetComponent<T>()` asserts the entity is alive and owns `T`; `TryGetComponent<T>()`
 returns a pointer (or `nullptr`) and never asserts.
 
+`EntitiesArchetypeStorage` owns the chunks and handles migration in
+`MigrateEntity()`. Only `ArchetypedChunks` exposes the low-level
+`GetComponentData(index, componentId, componentSize)` method. It returns `nullptr`
+for an absent component. Callers must pass a data component ID. Passing a tag
+present in the archetype triggers an assertion in Debug and is undefined in
+Release. Use `HasTag<T>()` to check tags. Typed access supplies `sizeof(T)`. Migration passes the registered size of each shared
+data component. Chunk buffers are allocated without zeroing. Component
+constructors must initialize any fields that will be read before assignment.
+
 ## Iterating with views
 
 `view<Components...>()` yields only the entities that own **all** of the listed
@@ -174,8 +183,7 @@ bool frozen = world.HasTag<Frozen>(entity);   // on the manager
 bool frozen2 = wrapper.HasTag<Frozen>();      // on an EntityWrapper handle
 ```
 
-Each has a low-level, non-template counterpart taking a runtime `componentId_t` instead
-of a compile-time tag type — the same split as `GetComponent<T>` / `GetComponentData(componentId)`:
+Use `HasTagById` when you have a runtime `componentId_t`.
 
 ```cpp
 bool frozen3 = world.HasTagById(entity, ComponentRegistrator::GetComponentId<Frozen>());

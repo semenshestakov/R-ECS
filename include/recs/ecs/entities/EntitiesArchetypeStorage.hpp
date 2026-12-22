@@ -299,22 +299,6 @@ namespace ecs
         Entity Destroy(const ArchetypedChunkEntityLocation& entityLocation);
 
         /**
-         * @brief Gets mutable pointer to component data by component ID.
-         * @param entityLocation Location of entity
-         * @param componentId ID of requested component
-         * @return Pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] byte* GetComponentData(const ArchetypedChunkEntityLocation& entityLocation, componentId_t componentId);
-
-        /**
-         * @brief Gets const pointer to component data by component ID.
-         * @param entityLocation Location of entity
-         * @param componentId ID of requested component
-         * @return Const pointer to component data, or nullptr if entity dead or missing component
-         */
-        [[nodiscard]] const byte* GetComponentData(const ArchetypedChunkEntityLocation& entityLocation, componentId_t componentId) const;
-
-        /**
          * @brief Attempts to get component of specified type.
          * @tparam ComponentCls Component type to retrieve
          * @param location Location of entity

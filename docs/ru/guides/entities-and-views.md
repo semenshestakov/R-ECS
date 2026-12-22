@@ -40,6 +40,18 @@ ecs::entityId_t id = e.getId();
 `GetComponent<T>()` ассертит, что сущность жива и владеет `T`;
 `TryGetComponent<T>()` возвращает указатель (или `nullptr`) и не ассертит.
 
+`EntitiesArchetypeStorage` владеет чанками и управляет миграцией в
+`MigrateEntity()`. Низкоуровневый метод
+`GetComponentData(index, componentId, componentSize)` доступен только у
+`ArchetypedChunks`. Для отсутствующего компонента метод возвращает `nullptr`.
+Передавать можно только ID компонентов с данными. Если передать ID тега,
+входящего в архетип, в Debug сработает `assert`, а в Release поведение
+не определено. Для проверки тегов используйте `HasTag<T>()`.
+Типизированный код передаёт `sizeof(T)`, а при миграции
+используется зарегистрированный размер каждого общего компонента с данными.
+Буферы чанков выделяются без обнуления. Конструктор компонента должен
+инициализировать поля, которые читаются до первого присваивания.
+
 ## Итерация через представления (views)
 
 `view<Components...>()` выдаёт только сущности, владеющие **всеми**
@@ -179,9 +191,7 @@ bool frozen = world.HasTag<Frozen>(entity);   // у менеджера
 bool frozen2 = wrapper.HasTag<Frozen>();      // у хэндла EntityWrapper
 ```
 
-У каждого есть низкоуровневый, нешаблонный аналог, принимающий componentId_t
-в рантайме вместо типа тега на этапе компиляции — то же разделение, что у
-`GetComponent<T>` / `GetComponentData(componentId)`:
+Если известен только ID тега, используйте `HasTagById`.
 
 ```cpp
 bool frozen3 = world.HasTagById(entity, ComponentRegistrator::GetComponentId<Frozen>());

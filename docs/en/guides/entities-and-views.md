@@ -20,6 +20,8 @@ e.SelfDestroy();                               // destroy via the wrapper
 An `ecs::Entity` is a tiny `{id, version}` handle. The version is bumped when an
 id is recycled, so a stale handle to a destroyed entity reports `IsAlive() ==
 false` instead of silently aliasing a new entity.
+When deletion moves the last entity in a chunk into the vacated slot, the
+moved entity keeps its ID and version. Its existing handle stays valid.
 
 ## EntityWrapper — the safe handle
 

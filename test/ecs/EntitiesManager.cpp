@@ -136,6 +136,24 @@ TEST_F(EntitiesManagerTest, DestroyAndCreate_ReusesEntity)
 }
 
 
+TEST_F(EntitiesManagerTest, Destroy_SwapRemovePreservesRecycledEntityVersion)
+{
+    const auto first = manager.Create<Entity>(Create2DPrefab(1.f));
+    const auto stale = manager.Create<Entity>(Create2DPrefab(2.f));
+    manager.Destroy(stale);
+    const auto current = manager.Create<Entity>(Create2DPrefab(3.f));
+    ASSERT_EQ(current.id, stale.id);
+    ASSERT_NE(current.version, first.version);
+
+    manager.Destroy(first);
+
+    EXPECT_FALSE(manager.IsAlive(first));
+    EXPECT_FALSE(manager.IsAlive(stale));
+    ASSERT_TRUE(manager.IsAlive(current));
+    EXPECT_FLOAT_EQ(manager.GetComponent<Position2d>(current).x, 3.f);
+}
+
+
 TEST_F(EntitiesManagerTest, Destructor_IsCalled)
 {
     DestructorTest::testValue = false;

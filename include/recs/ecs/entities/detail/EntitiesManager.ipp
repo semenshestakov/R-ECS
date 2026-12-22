@@ -289,7 +289,6 @@ void ecs::EntitiesManager::Destroy(const InputEntityType& entity)
         migratedEntity.id != INVALID_ENTITY_ID
         )
     {
-        m_versionByEntityIndex[migratedEntity.id] = entity.getVersion();
         m_entitiesLocationByEntityIndex[migratedEntity.id].chunkEntityIndex = m_entitiesLocationByEntityIndex[entity.getId()].chunkEntityIndex;
     }
 

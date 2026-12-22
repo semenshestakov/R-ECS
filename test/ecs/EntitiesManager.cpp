@@ -1996,6 +1996,42 @@ TEST_F(ArchetypedChunksStateTest, DestroyLast_NoSwapRemove_OnlyClearsTail)
 }
 
 
+TEST_F(ArchetypedChunksStateTest, AllocateChunk_CreatesOnlyDataColumnsAndReusesBuffers)
+{
+    const auto position = ComponentRegistrator::GetComponentId<Position2d>();
+    const auto health = ComponentRegistrator::GetComponentId<Health>();
+    const auto frozen = ComponentRegistrator::GetComponentId<Frozen>();
+    ArchetypedChunks chunks(Archetype::GetArchetype<Position2d, Health, Frozen>());
+    const auto& columns = chunks.m_chunksByComponentId;
+    ASSERT_EQ(columns[position].size(), 1u);
+    ASSERT_EQ(columns[health].size(), 1u);
+    EXPECT_TRUE(columns[frozen].empty());
+
+    const auto* firstPosition = columns[position][0].get();
+    const auto* firstHealth = columns[health][0].get();
+    ASSERT_NE(firstPosition, nullptr);
+    ASSERT_NE(firstHealth, nullptr);
+
+    PrefabEntity prefab;
+    prefab.AddComponent<Position2d>();
+    prefab.AddComponent<Health>();
+    prefab.AddTag<Frozen>();
+    for (chunkEntityIndex_t i = 0; i <= MAX_ENTITIES_IN_CHUNK; ++i)
+        chunks.Create(prefab, Entity{i + 1, 1});
+
+    ASSERT_EQ(columns[position].size(), 2u);
+    ASSERT_EQ(columns[health].size(), 2u);
+    EXPECT_NE(columns[position][1], nullptr);
+    EXPECT_NE(columns[health][1], nullptr);
+    EXPECT_TRUE(columns[frozen].empty());
+
+    (void)chunks.Destroy(MAX_ENTITIES_IN_CHUNK - 1);
+    EXPECT_EQ(chunks.Create(prefab, Entity{MAX_ENTITIES_IN_CHUNK, 2}), MAX_ENTITIES_IN_CHUNK - 1);
+    EXPECT_EQ(columns[position][0].get(), firstPosition);
+    EXPECT_EQ(columns[health][0].get(), firstHealth);
+}
+
+
 TEST_F(ArchetypedChunksStateTest, FillChunk_ResetsFreeBit_AndAllocatesSecondChunk)
 {
     std::vector<Entity> entities;

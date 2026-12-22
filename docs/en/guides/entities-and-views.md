@@ -52,6 +52,10 @@ for (auto [pos, vel] : world.view<Position2d, Velocity2d>())
 }
 ```
 
+Each new chunk allocates a separate buffer for each data component in its
+archetype. Tags consume no column storage. Creating an entity in an existing
+chunk reuses these buffers without checking each column for allocation.
+
 Because entities are grouped by archetype in packed chunks, a view walks
 contiguous memory — the cache-friendly core of the framework. A single-component
 view works the same way:

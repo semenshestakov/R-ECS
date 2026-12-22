@@ -109,11 +109,8 @@ void ecs::ArchetypedChunks::iterator<ValueType, ComponentCls...>::advance()
 inline ecs::ArchetypedChunks::ArchetypedChunks(Archetype a_archetype) :
     m_archetype(std::move(a_archetype))
 {
-    m_localIndexToEntityId.resize(1);
     m_chunksByComponentId.resize(m_archetype.max() + 1);
-    m_chunksEntityCount.resize(1);
-
-    m_hasFreeEntityInChunk.set(0);
+    AllocateChunk();
 
     for (const componentId_t componentId : m_archetype)
     {
@@ -299,49 +296,37 @@ auto ecs::ArchetypedChunks::end()
     return iterator<ValueType, ComponentCls...>();
 }
 
-inline ecs::chunkEntityIndex_t ecs::ArchetypedChunks::AllocateRawSlot(const Entity entityHandle)
+inline ecs::chunkEntityIndex_t ecs::ArchetypedChunks::AllocateChunk()
 {
-    // - - - Find Chunk Index, Entity Index - - -
-    chunkEntityIndex_t chunkIndex;
-    chunkEntityIndex_t localEntityIndex = 0;
-
-    if (const std::size_t minChunkIndexHasFreeEntities = m_hasFreeEntityInChunk.min();
-        minChunkIndexHasFreeEntities == decltype(m_hasFreeEntityInChunk)::INVALID_INDEX)
-    {
-        chunkIndex = m_hasFreeEntityInChunk.size();
-
-        m_localIndexToEntityId.push_back({});
-        m_chunksEntityCount.push_back(1);
-        m_hasFreeEntityInChunk.set(chunkIndex);
-    }
-    else
-    {
-        localEntityIndex = m_chunksEntityCount[minChunkIndexHasFreeEntities]++;
-        chunkIndex = minChunkIndexHasFreeEntities;
-
-        if (m_chunksEntityCount[minChunkIndexHasFreeEntities] == MAX_ENTITIES_IN_CHUNK)
-            m_hasFreeEntityInChunk.reset(minChunkIndexHasFreeEntities);
-    }
-    assert(m_localIndexToEntityId[chunkIndex][localEntityIndex] == Entity{});
-
-    // - - - Ensure Backing Chunk Memory - - -
-
+    const chunkEntityIndex_t chunkIndex = chunkCount();
     for (const componentId_t componentId : m_archetype)
     {
-        const RegisterComponentInfo& componentInfo = ComponentRegistrator::GetInfo(componentId);
-        if (componentInfo.isTag)
+        const auto& info = ComponentRegistrator::GetInfo(componentId);
+        if (info.isTag)
             continue;
 
-        componentChunks_t& componentChunks = m_chunksByComponentId[componentId];
-
-        if (componentChunks.size() <= chunkIndex)
-        {
-            componentChunks.reserve(chunkIndex * 2);
-            componentChunks.resize(chunkIndex + 1);
-            componentChunks[chunkIndex] = std::make_unique<byte[]>(componentInfo.componentSize * MAX_ENTITIES_IN_CHUNK);
-        }
+        auto& chunks = m_chunksByComponentId[componentId];
+        chunks.push_back(std::make_unique<byte[]>(info.componentSize * MAX_ENTITIES_IN_CHUNK));
     }
 
+    m_localIndexToEntityId.emplace_back();
+    m_chunksEntityCount.push_back(0);
+    m_hasFreeEntityInChunk.set(chunkIndex);
+    return chunkIndex;
+}
+
+inline ecs::chunkEntityIndex_t ecs::ArchetypedChunks::AllocateRawSlot(const Entity entityHandle)
+{
+    const auto freeChunk = m_hasFreeEntityInChunk.min();
+    const chunkEntityIndex_t chunkIndex = freeChunk == collections::BitSet::INVALID_INDEX
+        ? AllocateChunk()
+        : static_cast<chunkEntityIndex_t>(freeChunk);
+
+    const chunkEntityIndex_t localEntityIndex = m_chunksEntityCount[chunkIndex]++;
+    if (m_chunksEntityCount[chunkIndex] == MAX_ENTITIES_IN_CHUNK)
+        m_hasFreeEntityInChunk.reset(chunkIndex);
+
+    assert(m_localIndexToEntityId[chunkIndex][localEntityIndex] == Entity{});
     m_localIndexToEntityId[chunkIndex][localEntityIndex] = entityHandle;
     return localEntityIndex + (chunkIndex << MAX_ENTITIES_IN_CHUNK_BITS);
 }

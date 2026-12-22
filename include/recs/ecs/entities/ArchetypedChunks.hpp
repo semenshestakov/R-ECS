@@ -491,6 +491,8 @@ namespace ecs
         auto end();
 
     DEEP_TEST_PRIVATE_ACCESS:
+        chunkEntityIndex_t AllocateChunk();
+
         using componentChunks_t = std::vector<std::unique_ptr<byte[]>>;                             ///< Collection of memory chunks storing one component type.
 
         struct DestructorInfo

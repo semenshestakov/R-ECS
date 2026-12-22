@@ -1,4 +1,5 @@
 #include <mustache/ecs/ecs.hpp>
+#include <string>
 #include <vector>
 #include <benchmark/benchmark.h>
 #include "BenchmarkClass.hpp"
@@ -13,6 +14,17 @@ BENCHMARK(Mustache_Header)
 class MustacheBenchmark : public benchmark::Fixture
 {
 protected:
+    static constexpr auto worldId = mustache::WorldId::make(0);
+
+    static bool CheckCount(benchmark::State& state, size_t actual, size_t expected)
+    {
+        if (actual == expected)
+            return true;
+
+        state.SkipWithError("Expected " + std::to_string(expected) + " entities, got " + std::to_string(actual));
+        return false;
+    }
+
     static mustache::Entity CreatePrefab(mustache::EntityManager& manager)
     {
         return manager.begin().assign<Position2d>(1.f, 2.f).assign<Position3d>().end();
@@ -24,7 +36,7 @@ BENCHMARK_F(MustacheBenchmark, Create_100k_Entities)(benchmark::State& state)
 {
     for (auto _ : state)
     {
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         for (size_t i = 0; i < BENCHMARK_N; ++i)
         {
@@ -43,7 +55,7 @@ BENCHMARK_F(MustacheBenchmark, Access_100k_Components)(benchmark::State& state)
     {
         state.PauseTiming();
 
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         std::vector<mustache::Entity> entities;
         entities.reserve(BENCHMARK_N);
@@ -74,7 +86,7 @@ BENCHMARK_F(MustacheBenchmark, View_100k)(benchmark::State& state)
     for (auto _ : state)
     {
         state.PauseTiming();
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         for (size_t i = 0; i < BENCHMARK_N; ++i)
         {
@@ -98,7 +110,7 @@ BENCHMARK_F(MustacheBenchmark, View_100k)(benchmark::State& state)
 
 BENCHMARK_F(MustacheBenchmark, View_Zero)(benchmark::State& state)
 {
-    mustache::World world;
+    mustache::World world{worldId};
     auto& manager = world.entities();
 
     for (size_t i = 0; i < BENCHMARK_N; ++i)
@@ -128,7 +140,7 @@ BENCHMARK_F(MustacheBenchmark, Destroy_100k)(benchmark::State& state)
     for (auto _ : state)
     {
         state.PauseTiming();
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         std::vector<mustache::Entity> entities;
         entities.reserve(BENCHMARK_N);
@@ -143,7 +155,8 @@ BENCHMARK_F(MustacheBenchmark, Destroy_100k)(benchmark::State& state)
         for (auto& e : entities)
             manager.destroyNow(e);
 
-        benchmark::DoNotOptimize(0);
+        if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+            return;
     }
     state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
@@ -153,7 +166,7 @@ BENCHMARK_F(MustacheBenchmark, CreateDestroy_Cycles)(benchmark::State& state)
 {
     for (auto _ : state)
     {
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         for (size_t c = 0; c < BENCHMARK_CYCLES; ++c)
         {
@@ -168,7 +181,8 @@ BENCHMARK_F(MustacheBenchmark, CreateDestroy_Cycles)(benchmark::State& state)
             for (auto& e : entities)
                 manager.destroyNow(e);
 
-            benchmark::DoNotOptimize(0);
+            if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+                return;
         }
     }
     state.SetItemsProcessed(state.iterations() * (BENCHMARK_CYCLES * BENCHMARK_M));
@@ -180,7 +194,7 @@ BENCHMARK_F(MustacheBenchmark, View_AfterFragmentation)(benchmark::State& state)
     for (auto _ : state)
     {
         state.PauseTiming();
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
         std::vector<mustache::Entity> entities;
         entities.reserve(BENCHMARK_N);
@@ -204,6 +218,8 @@ BENCHMARK_F(MustacheBenchmark, View_AfterFragmentation)(benchmark::State& state)
         }, mustache::JobRunMode::kCurrentThread);
 
         benchmark::DoNotOptimize(sum);
+        if (!CheckCount(state, count, BENCHMARK_N / 2))
+            return;
         benchmark::DoNotOptimize(count);
     }
     state.SetItemsProcessed(state.iterations() * (BENCHMARK_N / 2));
@@ -216,7 +232,7 @@ BENCHMARK_F(MustacheBenchmark, MixedArchetype_View)(benchmark::State& state)
     for (auto _ : state)
     {
         state.PauseTiming();
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
 
         for (size_t i = 0; i < chunk; ++i)
@@ -255,7 +271,7 @@ BENCHMARK_F(MustacheBenchmark, Churn_ThenView)(benchmark::State& state)
     for (auto _ : state)
     {
         state.PauseTiming();
-        mustache::World world;
+        mustache::World world{worldId};
         auto& manager = world.entities();
 
         std::vector<mustache::Entity> wave1;
@@ -284,6 +300,8 @@ BENCHMARK_F(MustacheBenchmark, Churn_ThenView)(benchmark::State& state)
         }, mustache::JobRunMode::kCurrentThread);
 
         benchmark::DoNotOptimize(sum);
+        if (!CheckCount(state, count, BENCHMARK_N / 2 + BENCHMARK_N / 4))
+            return;
         benchmark::DoNotOptimize(count);
         processed += count;
     }
@@ -293,7 +311,7 @@ BENCHMARK_F(MustacheBenchmark, Churn_ThenView)(benchmark::State& state)
 
 BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroy)(benchmark::State& state)
 {
-    mustache::World world;
+    mustache::World world{worldId};
     auto& manager = world.entities();
 
     {
@@ -306,6 +324,8 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroy)(benchmark::State& stat
         }
         for (auto& e : warmup)
             manager.destroyNow(e);
+        if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+            return;
     }
 
     std::vector<mustache::Entity> entities;
@@ -322,7 +342,8 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroy)(benchmark::State& stat
             manager.destroyNow(e);
         entities.clear();
 
-        benchmark::DoNotOptimize(manager.getArchetype<Position2d, Position3d>().size());
+        if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+            return;
     }
     state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }
@@ -330,7 +351,7 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroy)(benchmark::State& stat
 
 BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroyView)(benchmark::State& state)
 {
-    mustache::World world;
+    mustache::World world{worldId};
     auto& manager = world.entities();
 
     {
@@ -343,6 +364,8 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroyView)(benchmark::State& 
         }
         for (auto& e : warmup)
             manager.destroyNow(e);
+        if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+            return;
     }
 
     std::vector<mustache::Entity> entities;
@@ -368,6 +391,8 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroyView)(benchmark::State& 
             manager.destroyNow(e);
         entities.clear();
 
+        if (!CheckCount(state, manager.getArchetype<Position2d, Position3d>().size(), 0))
+            return;
     }
     state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }

@@ -54,6 +54,12 @@ across iterations, including all five cycles in `CreateDestroy_Cycles`.
 Native storage layouts, handle
 sizes and registration costs can differ between libraries.
 
+Each isolated Mustache world uses ID 0. The entity handle stores only 10 bits
+of the world ID. With automatic IDs, long runs can exceed 1023 and silently
+skip removals. The suite checks that deletion empties the target archetype
+and that fragmentation and churn visit 50,000 and 75,000 entities respectively.
+A mismatch marks the benchmark as failed.
+
 Mustache is pinned to commit `75ef20ff2264a46c24768a5fce5bd8a0738c8e2c`.
 CMake automatically applies a portability patch to the fetched source: x86
 cache detection retains CPUID, macOS on ARM queries the OS, and platforms

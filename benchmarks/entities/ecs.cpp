@@ -39,8 +39,8 @@ BENCHMARK_F(RECSBenchmark, Create_100k_Entities)(benchmark::State& state)
             manager.Create(prefab);
         }
         benchmark::DoNotOptimize(manager.size());
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -66,9 +66,9 @@ BENCHMARK_F(RECSBenchmark, Access_100k_Components)(benchmark::State& state)
             sum += pos.x;
         }
 
-        state.SetItemsProcessed(BENCHMARK_N);
         benchmark::DoNotOptimize(sum);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -94,9 +94,9 @@ BENCHMARK_F(RECSBenchmark, View_100k)(benchmark::State& state)
             benchmark::DoNotOptimize(pos3d);
         }
 
-        state.SetItemsProcessed(BENCHMARK_N);
         benchmark::DoNotOptimize(count);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -146,8 +146,8 @@ BENCHMARK_F(RECSBenchmark, Destroy_100k)(benchmark::State& state)
             manager.Destroy(e);
 
         benchmark::DoNotOptimize(0);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -170,9 +170,9 @@ BENCHMARK_F(RECSBenchmark, CreateDestroy_Cycles)(benchmark::State& state)
                 manager.Destroy(e);
 
             benchmark::DoNotOptimize(manager.size());
-            state.SetItemsProcessed(BENCHMARK_M);
         }
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_CYCLES * BENCHMARK_M));
 }
 
 
@@ -201,13 +201,14 @@ BENCHMARK_F(RECSBenchmark, View_AfterFragmentation)(benchmark::State& state)
         }
 
         benchmark::DoNotOptimize(sum);
-        state.SetItemsProcessed(BENCHMARK_N / 2);
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_N / 2));
 }
 
 
 BENCHMARK_F(RECSBenchmark, MixedArchetype_View)(benchmark::State& state)
 {
+    constexpr size_t chunk = BENCHMARK_N / 3;
     for (auto _ : state)
     {
         state.PauseTiming();
@@ -226,7 +227,6 @@ BENCHMARK_F(RECSBenchmark, MixedArchetype_View)(benchmark::State& state)
         prefabC.AddComponent<Position3d>();
         prefabC.AddComponent<Velocity2d>();
 
-        constexpr size_t chunk = BENCHMARK_N / 3;
         for (size_t i = 0; i < chunk; ++i) manager.Create(prefabA);
         for (size_t i = 0; i < chunk; ++i) manager.Create(prefabB);
         for (size_t i = 0; i < chunk; ++i) manager.Create(prefabC);
@@ -243,13 +243,14 @@ BENCHMARK_F(RECSBenchmark, MixedArchetype_View)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(chunk * 2);
     }
+    state.SetItemsProcessed(state.iterations() * (chunk * 2));
 }
 
 
 BENCHMARK_F(RECSBenchmark, Churn_ThenView)(benchmark::State& state)
 {
+    std::int64_t processed = 0;
     for (auto _ : state)
     {
         state.PauseTiming();
@@ -287,8 +288,9 @@ BENCHMARK_F(RECSBenchmark, Churn_ThenView)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(count);
+        processed += count;
     }
+    state.SetItemsProcessed(processed);
 }
 
 
@@ -320,8 +322,8 @@ BENCHMARK_F(RECSBenchmark, SteadyState_CreateDestroy)(benchmark::State& state)
         entities.clear();
 
         benchmark::DoNotOptimize(manager.size());
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }
 
 
@@ -359,6 +361,6 @@ BENCHMARK_F(RECSBenchmark, SteadyState_CreateDestroyView)(benchmark::State& stat
             manager.Destroy(e);
 
         entities.clear();
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }

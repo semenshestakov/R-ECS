@@ -1,6 +1,8 @@
 #pragma once
 #include <bit>
+#include <memory>
 #include <mutex>
+#include <type_traits>
 
 #include "../ComponentFreeList.hpp"
 #include "../ComponentRegistrator.hpp"
@@ -21,18 +23,26 @@ ecs::RegisterComponentInfo ecs::RegisterComponentInfo::Create(const std::string&
     }
     else
     {
-        return {.name = std::string(name),
+        RegisterComponentInfo info {
+                .name = std::string(name),
                 .dname = demangle(name.c_str()),
                 .componentSize = sizeof(ComponentCls),
                 .componentId = INVALID_COMPONENT_ID,
                 .isTag = false,
                 .constructor = [](byte* ptr) { new(ptr) ComponentCls(); },
-                .destructor = [](byte* ptr) { std::bit_cast<ComponentCls*>(ptr)->~ComponentCls(); },
                 .copy = [](byte* to, byte* from) { new(to) ComponentCls(*std::bit_cast<const ComponentCls*>(from)); },
                 .move = [](byte* to, byte* from) { new(to) ComponentCls(std::move(*std::bit_cast<ComponentCls*>(from)));},
                 .poolAcquire  = []() -> byte* { return ComponentFreeList<ComponentCls>::acquire(); },
                 .poolRelease  = [](byte* ptr)  { ComponentFreeList<ComponentCls>::release(ptr); }
         };
+        if constexpr (!std::is_trivially_destructible_v<ComponentCls>)
+        {
+            info.destructor = [](byte* ptr) { std::destroy_at(std::bit_cast<ComponentCls*>(ptr)); };
+            info.destroyRange = [](byte* ptr, std::size_t count) {
+                std::destroy_n(std::bit_cast<ComponentCls*>(ptr), count);
+            };
+        }
+        return info;
     }
 }
 

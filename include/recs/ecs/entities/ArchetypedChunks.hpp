@@ -344,9 +344,7 @@ namespace ecs
          *
          * Iterates the live range of each chunk and calls the destructor of each
          * component in place. No swap-remove relocation is performed, so this is safe
-         * to run at teardown regardless of external location bookkeeping. Moved-from
-         * source slots left behind by prior swap-remove operations lie outside the live
-         * range and are intentionally not destructed.
+         * to run at teardown regardless of external location bookkeeping.
          */
         ~ArchetypedChunks();
 
@@ -495,6 +493,15 @@ namespace ecs
     DEEP_TEST_PRIVATE_ACCESS:
         using componentChunks_t = std::vector<std::unique_ptr<byte[]>>;                             ///< Collection of memory chunks storing one component type.
 
+        struct DestructorInfo
+        {
+            componentId_t componentId;
+            bufferSize_t componentSize;
+            void (*destructor)(byte*);
+            void (*destroyRange)(byte*, std::size_t);
+        };
+
+        std::vector<DestructorInfo> m_destructors;
         Archetype m_archetype;                                                                      ///< Archetype shared by all entities stored in this container.
         std::vector<componentChunks_t> m_chunksByComponentId {};                                    ///< Indexed by component ID. Each entry stores memory chunks for that component.
         std::vector<chunkEntityIndex_t> m_chunksEntityCount {};                                     ///< Number of alive entities stored in each chunk.

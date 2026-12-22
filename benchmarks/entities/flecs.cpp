@@ -34,8 +34,8 @@ BENCHMARK_F(FlecsBenchmark, Create_100k_Entities)(benchmark::State& state)
         }
 
         benchmark::DoNotOptimize(world.count<Position2d>());
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -66,8 +66,8 @@ BENCHMARK_F(FlecsBenchmark, Access_100k_Components)(benchmark::State& state)
         }
 
         benchmark::DoNotOptimize(sum);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -95,8 +95,8 @@ BENCHMARK_F(FlecsBenchmark, View_100k)(benchmark::State& state)
         });
 
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -151,8 +151,8 @@ BENCHMARK_F(FlecsBenchmark, Destroy_100k)(benchmark::State& state)
             e.destruct();
 
         benchmark::DoNotOptimize(0);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -176,9 +176,9 @@ BENCHMARK_F(FlecsBenchmark, CreateDestroy_Cycles)(benchmark::State& state)
                 e.destruct();
 
             benchmark::DoNotOptimize(0);
-            state.SetItemsProcessed(BENCHMARK_M);
         }
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_CYCLES * BENCHMARK_M));
 }
 
 
@@ -213,19 +213,19 @@ BENCHMARK_F(FlecsBenchmark, View_AfterFragmentation)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(BENCHMARK_N / 2);
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_N / 2));
 }
 
 
 BENCHMARK_F(FlecsBenchmark, MixedArchetype_View)(benchmark::State& state)
 {
+    constexpr size_t chunk = BENCHMARK_N / 3;
     for (auto _ : state)
     {
         state.PauseTiming();
         flecs::world world;
 
-        constexpr size_t chunk = BENCHMARK_N / 3;
         for (size_t i = 0; i < chunk; ++i)
         {
             auto e = world.entity();
@@ -259,13 +259,14 @@ BENCHMARK_F(FlecsBenchmark, MixedArchetype_View)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(chunk * 2);
     }
+    state.SetItemsProcessed(state.iterations() * (chunk * 2));
 }
 
 
 BENCHMARK_F(FlecsBenchmark, Churn_ThenView)(benchmark::State& state)
 {
+    std::int64_t processed = 0;
     for (auto _ : state)
     {
         state.PauseTiming();
@@ -304,8 +305,9 @@ BENCHMARK_F(FlecsBenchmark, Churn_ThenView)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(count);
+        processed += count;
     }
+    state.SetItemsProcessed(processed);
 }
 
 
@@ -342,8 +344,8 @@ BENCHMARK_F(FlecsBenchmark, SteadyState_CreateDestroy)(benchmark::State& state)
         entities.clear();
 
         benchmark::DoNotOptimize(world.count<Position2d>());
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }
 
 
@@ -389,6 +391,6 @@ BENCHMARK_F(FlecsBenchmark, SteadyState_CreateDestroyView)(benchmark::State& sta
             e.destruct();
         entities.clear();
 
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }

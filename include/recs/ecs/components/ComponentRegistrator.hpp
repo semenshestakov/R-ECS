@@ -1,6 +1,7 @@
 #ifndef COMPONENTS_REGISTRATOR_HPP
 #define COMPONENTS_REGISTRATOR_HPP
 
+#include <cstddef>
 #include <mutex>
 #include "Utils.hpp"
 #include "collections/BitSet.hpp"
@@ -26,6 +27,8 @@ namespace ecs
         void(*move)(byte* to, byte* from) = nullptr;                ///< Move function
         byte*(*poolAcquire)() = nullptr;                            ///< Acquire one component-sized slot from the free list
         void(*poolRelease)(byte*) = nullptr;                        ///< Return slot to the free list
+
+        void(*destroyRange)(byte*, std::size_t) = nullptr;
 
         template <IsComponent ComponentCls>
         static RegisterComponentInfo Create(const std::string& name);

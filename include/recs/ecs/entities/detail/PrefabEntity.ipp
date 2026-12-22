@@ -83,7 +83,8 @@ inline void ecs::PrefabEntity::clear()
         if (m_dataByComponentsIndex[componentId] == nullptr)
             continue;
 
-        ComponentRegistrator::GetInfo(componentId).destructor(m_dataByComponentsIndex[componentId].get());
+        if (const auto destroy = ComponentRegistrator::GetInfo(componentId).destructor)
+            destroy(m_dataByComponentsIndex[componentId].get());
     }
     m_dataByComponentsIndex.clear();
 }

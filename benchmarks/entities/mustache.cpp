@@ -32,8 +32,8 @@ BENCHMARK_F(MustacheBenchmark, Create_100k_Entities)(benchmark::State& state)
         }
 
         benchmark::DoNotOptimize(manager.getArchetype<Position2d, Position3d>().size());
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -64,8 +64,8 @@ BENCHMARK_F(MustacheBenchmark, Access_100k_Components)(benchmark::State& state)
         }
 
         benchmark::DoNotOptimize(sum);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -91,8 +91,8 @@ BENCHMARK_F(MustacheBenchmark, View_100k)(benchmark::State& state)
         }, mustache::JobRunMode::kCurrentThread);
 
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -144,8 +144,8 @@ BENCHMARK_F(MustacheBenchmark, Destroy_100k)(benchmark::State& state)
             manager.destroyNow(e);
 
         benchmark::DoNotOptimize(0);
-        state.SetItemsProcessed(BENCHMARK_N);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_N);
 }
 
 
@@ -169,9 +169,9 @@ BENCHMARK_F(MustacheBenchmark, CreateDestroy_Cycles)(benchmark::State& state)
                 manager.destroyNow(e);
 
             benchmark::DoNotOptimize(0);
-            state.SetItemsProcessed(BENCHMARK_M);
         }
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_CYCLES * BENCHMARK_M));
 }
 
 
@@ -205,20 +205,20 @@ BENCHMARK_F(MustacheBenchmark, View_AfterFragmentation)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(BENCHMARK_N / 2);
     }
+    state.SetItemsProcessed(state.iterations() * (BENCHMARK_N / 2));
 }
 
 
 BENCHMARK_F(MustacheBenchmark, MixedArchetype_View)(benchmark::State& state)
 {
+    constexpr size_t chunk = BENCHMARK_N / 3;
     for (auto _ : state)
     {
         state.PauseTiming();
         mustache::World world;
         auto& manager = world.entities();
 
-        constexpr size_t chunk = BENCHMARK_N / 3;
         for (size_t i = 0; i < chunk; ++i)
         {
             (void) manager.begin().assign<Position2d>(1.f, 2.f).assign<Position3d>().end();
@@ -244,13 +244,14 @@ BENCHMARK_F(MustacheBenchmark, MixedArchetype_View)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(chunk * 2);
     }
+    state.SetItemsProcessed(state.iterations() * (chunk * 2));
 }
 
 
 BENCHMARK_F(MustacheBenchmark, Churn_ThenView)(benchmark::State& state)
 {
+    std::int64_t processed = 0;
     for (auto _ : state)
     {
         state.PauseTiming();
@@ -284,8 +285,9 @@ BENCHMARK_F(MustacheBenchmark, Churn_ThenView)(benchmark::State& state)
 
         benchmark::DoNotOptimize(sum);
         benchmark::DoNotOptimize(count);
-        state.SetItemsProcessed(count);
+        processed += count;
     }
+    state.SetItemsProcessed(processed);
 }
 
 
@@ -321,8 +323,8 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroy)(benchmark::State& stat
         entities.clear();
 
         benchmark::DoNotOptimize(manager.getArchetype<Position2d, Position3d>().size());
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }
 
 
@@ -366,6 +368,6 @@ BENCHMARK_F(MustacheBenchmark, SteadyState_CreateDestroyView)(benchmark::State& 
             manager.destroyNow(e);
         entities.clear();
 
-        state.SetItemsProcessed(BENCHMARK_M);
     }
+    state.SetItemsProcessed(state.iterations() * BENCHMARK_M);
 }

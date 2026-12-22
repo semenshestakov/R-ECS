@@ -106,31 +106,32 @@ void ecs::ArchetypedChunks::iterator<ValueType, ComponentCls...>::advance()
 
 // ================================================= ArchetypedChunks ==================================================
 
-inline ecs::ArchetypedChunks::ArchetypedChunks(Archetype a_archetype) : m_archetype(std::move(a_archetype))
+inline ecs::ArchetypedChunks::ArchetypedChunks(Archetype a_archetype) :
+    m_archetype(std::move(a_archetype))
 {
     m_localIndexToEntityId.resize(1);
     m_chunksByComponentId.resize(m_archetype.max() + 1);
     m_chunksEntityCount.resize(1);
 
     m_hasFreeEntityInChunk.set(0);
+
+    for (const componentId_t componentId : m_archetype)
+    {
+        const auto& info = ComponentRegistrator::GetInfo(componentId);
+        if (info.destroyRange)
+            m_destructors.push_back({componentId, info.componentSize, info.destructor, info.destroyRange});
+    }
 }
 
 inline ecs::ArchetypedChunks::~ArchetypedChunks()
 {
-    for (std::size_t chunkIndex = 0; chunkIndex < m_chunksEntityCount.size(); ++chunkIndex)
+    for (const auto& op : m_destructors)
     {
-        const chunkEntityIndex_t aliveCount = m_chunksEntityCount[chunkIndex];
-
-        for (chunkEntityIndex_t localEntityIndex = 0; localEntityIndex < aliveCount; ++localEntityIndex)
+        const auto& chunks = m_chunksByComponentId[op.componentId];
+        for (std::size_t i = 0; i < m_chunksEntityCount.size(); ++i)
         {
-            for (const componentId_t componentId : m_archetype)
-            {
-                const RegisterComponentInfo& componentInfo = ComponentRegistrator::GetInfo(componentId);
-                if (componentInfo.isTag)
-                    continue;
-                componentInfo.destructor(
-                    &m_chunksByComponentId[componentId][chunkIndex][componentInfo.componentSize * localEntityIndex]);
-            }
+            if (const auto count = m_chunksEntityCount[i])
+                op.destroyRange(chunks[i].get(), count);
         }
     }
 }
@@ -141,15 +142,8 @@ inline ecs::Entity ecs::ArchetypedChunks::Destroy(const chunkEntityIndex_t chunk
     const std::size_t chunkIndex = getChunkByEntityIndex(chunkEntityIndex);
     const std::size_t localEntityIndex = getLocalEntityIndex(chunkEntityIndex);
 
-    for (const componentId_t componentId : m_archetype)
-    {
-        const RegisterComponentInfo& componentInfo = ComponentRegistrator::GetInfo(componentId);
-        if (componentInfo.isTag)
-            continue;
-
-        componentInfo.destructor(
-                &m_chunksByComponentId[componentId][chunkIndex][componentInfo.componentSize * localEntityIndex]);
-    }
+    for (const auto& op : m_destructors)
+        op.destructor(&m_chunksByComponentId[op.componentId][chunkIndex][op.componentSize * localEntityIndex]);
 
     Entity migrationEntity;
     const chunkEntityIndex_t lastChunkEntityIndex = --m_chunksEntityCount[chunkIndex];
@@ -164,10 +158,11 @@ inline ecs::Entity ecs::ArchetypedChunks::Destroy(const chunkEntityIndex_t chunk
             if (componentInfo.isTag)
                 continue;
 
-            componentInfo.move(
-                    /* to */ &m_chunksByComponentId[componentId][chunkIndex][componentInfo.componentSize * localEntityIndex],
-                    /* from */ &m_chunksByComponentId[componentId][chunkIndex][componentInfo.componentSize * lastChunkEntityIndex]
-                    );
+            auto* column = m_chunksByComponentId[componentId][chunkIndex].get();
+            auto* source = column + componentInfo.componentSize * lastChunkEntityIndex;
+            componentInfo.move(column + componentInfo.componentSize * localEntityIndex, source);
+            if (componentInfo.destructor)
+                componentInfo.destructor(source);
         }
     }
 

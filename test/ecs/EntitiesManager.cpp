@@ -1681,6 +1681,38 @@ TEST_F(EntitiesManagerTest, Teardown_DestructsEveryLiveComponent_HeapNoLeak)
 }
 
 
+TEST_F(EntitiesManagerTest, OnlyNonTrivialComponentsRegisterDestructors)
+{
+    const auto& trivial = ComponentRegistrator::GetInfo(ComponentRegistrator::GetComponentId<Position2d>());
+    EXPECT_EQ(trivial.destructor, nullptr);
+    EXPECT_EQ(trivial.destroyRange, nullptr);
+
+    const auto& tracked = ComponentRegistrator::GetInfo(ComponentRegistrator::GetComponentId<LifeTracker>());
+    EXPECT_NE(tracked.destructor, nullptr);
+    EXPECT_NE(tracked.destroyRange, nullptr);
+}
+
+
+TEST_F(EntitiesManagerTest, Teardown_BalancesFullAndPartialChunksAfterSwapRemove)
+{
+    LifeStats::reset();
+    {
+        EntitiesManager local;
+        PrefabEntity prefab;
+        prefab.AddComponent<LifeTracker>();
+        prefab.AddComponent<Position2d>();
+        const auto first = local.Create<Entity>(prefab);
+        for (size_t i = 0; i < MAX_ENTITIES_IN_CHUNK + 2; ++i)
+            local.Create<Entity>(prefab);
+
+        local.Destroy(first);
+        EXPECT_EQ(LifeStats::dtor, 2);
+        local.Create<Entity>(prefab);
+    }
+    EXPECT_EQ(LifeStats::dtor, LifeStats::liveConstructions());
+}
+
+
 TEST_F(EntitiesManagerTest, Teardown_CallsDestructorForEveryLiveComponent)
 {
     LifeStats::reset();

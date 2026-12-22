@@ -23,6 +23,12 @@ generically. You never call the registrator directly.
 > their component set changes, so components should be move-constructible.
 > Components that own resources are fine as long as they move correctly.
 
+For tags and trivially destructible components, both `RegisterComponentInfo::destructor`
+and `destroyRange` are null. For other components, removing one entity uses
+`destructor`, including for the moved-from slot after swap removal. Storage teardown
+calls `destroyRange` once per nonempty chunk column with its live element count.
+Components should not rely on destruction order across columns.
+
 ## PrefabEntity — the entity builder
 
 You don't create entities field by field. Instead you fill a

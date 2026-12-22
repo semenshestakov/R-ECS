@@ -308,9 +308,6 @@ struct LifeStats
 
 /**
  * @brief Component tracking the full construct/assign/destroy lifecycle.
- *
- * Holds no heap resources, so it stays leak-safe even under the storage's
- * "moved-from sources are not destructed" swap-remove convention.
  */
 struct LifeTracker
 {

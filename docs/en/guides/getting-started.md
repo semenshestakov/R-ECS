@@ -29,6 +29,16 @@ cmake --build build --target recs_bench
 ./build/recs_bench --benchmark_filter='^(RECS|EnTT|Flecs|Mustache|EntityX)Benchmark/' --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
 ```
 
+Each `recs_bench` run prints results to the console and saves a separate JSON
+file in `benchmark-results/` at the project root. The filename uses Unix time
+in microseconds. The `context` object contains `date` (UTC), `num_cpus`
+(logical CPU count), `os`, `architecture`, `compiler` and `build_config`.
+CMake records the configuration host's `cpu_model` and `ram_bytes` (a decimal
+string in bytes) at configure time. These values stay with the binary when
+it runs on another machine.
+For charts, compare `cpu_time` or `real_time` in the `benchmarks` array using
+the reported `time_unit`.
+
 All five implementations use the same component types, entity counts and
 11 workloads: creation, component access, a two-component view, a rare query
 (`View_Zero` matches one entity out of 100,001), destruction, five create/destroy
@@ -39,9 +49,9 @@ Mustache and EntityX follow the original benchmark timing conventions. Setup is
 paused for access, full views, destruction, fragmentation, mixed component sets
 and churn; teardown of a world local to a measured iteration is included in its
 time. Mustache runs views in `kCurrentThread` mode. Steady-state tests warm up
-storage with 50,000 entities. The original `SetItemsProcessed` convention reports
-the count for one pass, not the total across iterations, so compare the Time and
-CPU columns rather than the reported items/s. Native storage layouts, handle
+storage with 50,000 entities. `items_per_second` uses the total entity count
+across iterations, including all five cycles in `CreateDestroy_Cycles`.
+Native storage layouts, handle
 sizes and registration costs can differ between libraries.
 
 Mustache is pinned to commit `75ef20ff2264a46c24768a5fce5bd8a0738c8e2c`.

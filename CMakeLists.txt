@@ -293,6 +293,20 @@ if (BENCHMARK_ENABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/include
     )
 
+    cmake_host_system_information(RESULT RECS_BENCH_CPU QUERY PROCESSOR_NAME)
+    cmake_host_system_information(RESULT RECS_BENCH_RAM_MIB QUERY TOTAL_PHYSICAL_MEMORY)
+    math(EXPR RECS_BENCH_RAM_BYTES "${RECS_BENCH_RAM_MIB} * 1024 * 1024")
+
+    target_compile_definitions(recs_bench PRIVATE
+            RECS_BENCH_CPU="${RECS_BENCH_CPU}"
+            RECS_BENCH_RAM_BYTES="${RECS_BENCH_RAM_BYTES}"
+            RECS_BENCH_DIR="${CMAKE_CURRENT_SOURCE_DIR}/benchmark-results"
+            RECS_BENCH_OS="${CMAKE_SYSTEM_NAME}"
+            RECS_BENCH_ARCH="${CMAKE_SYSTEM_PROCESSOR}"
+            RECS_BENCH_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+            RECS_BENCH_CONFIG="$<CONFIG>"
+    )
+
     target_link_libraries(recs_bench
         PRIVATE
             benchmark::benchmark

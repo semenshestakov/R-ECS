@@ -1,5 +1,6 @@
 # ── Build directories ──────────────────────────────────────────────
 build/
+benchmark-results/
 out/
 cmake-build-*/
 CMakeFiles/
